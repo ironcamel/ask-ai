@@ -11,6 +11,7 @@ from ask_ai.config import settings
 from ask_ai.database import get_engine
 from ask_ai.mail import get_mailer
 from ask_ai.main import app
+from ask_ai.queue import get_reply_queue
 from tests.helpers import FakeMailer, temporary_database
 
 
@@ -76,6 +77,8 @@ def client(
     app.dependency_overrides[get_engine] = lambda: test_engine
     app.dependency_overrides[get_assistants] = lambda: assistants
     app.dependency_overrides[get_mailer] = lambda: mailer
+    # Answer in background tasks, even when a local .env sets RABBITMQ_URL.
+    app.dependency_overrides[get_reply_queue] = lambda: None
     # HTTPS, since the client only sends Secure cookies, such as the refresh
     # token, back over HTTPS.
     yield TestClient(app, base_url="https://testserver")

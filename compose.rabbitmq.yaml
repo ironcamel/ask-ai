@@ -1,0 +1,47 @@
+# Adds RabbitMQ to compose.yaml: the app queues questions for the assistants
+# there, and a worker answers them. Use it on top of compose.yaml:
+#
+#   docker compose -f compose.yaml -f compose.rabbitmq.yaml up --build
+
+x-rabbitmq-url: &rabbitmq-url
+  RABBITMQ_URL: amqp://guest:guest@rabbitmq/
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "15672:15672" # the management UI, at http://localhost:15672 (guest/guest)
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  app:
+    environment:
+      <<: *rabbitmq-url
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  worker:
+    image: ask-ai
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://ask_ai:ask_ai@db/ask_ai
+      <<: *rabbitmq-url
+    command: ["ask-ai-worker"]
+    # Time to finish the questions it's answering when stopped.
+    stop_grace_period: 2m
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  rabbitmq-data:

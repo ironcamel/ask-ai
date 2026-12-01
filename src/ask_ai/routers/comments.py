@@ -11,6 +11,7 @@ from ask_ai.models import (
     CommentUpdate,
     Post,
 )
+from ask_ai.queue import ReplyQueueDep
 from ask_ai.security import CurrentUserDep
 
 router = APIRouter(prefix="/comments", tags=["comments"])
@@ -34,6 +35,7 @@ def create_comment(
     engine: EngineDep,
     assistants: AssistantsDep,
     background_tasks: BackgroundTasks,
+    reply_queue: ReplyQueueDep,
 ):
     ensure_exists(session, Post, comment_in.post_id)
     name = check_mention(session, assistants, current_user, comment_in.body)
@@ -42,7 +44,13 @@ def create_comment(
     session.commit()
     session.refresh(comment)
     schedule_reply(
-        background_tasks, engine, assistants, name, comment.post_id, comment.body
+        background_tasks,
+        reply_queue,
+        engine,
+        assistants,
+        name,
+        comment.post_id,
+        comment.body,
     )
     return comment
 

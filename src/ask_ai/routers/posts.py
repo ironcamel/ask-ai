@@ -12,6 +12,7 @@ from ask_ai.models import (
     PostPublic,
     PostUpdate,
 )
+from ask_ai.queue import ReplyQueueDep
 from ask_ai.security import CurrentUserDep
 
 router = APIRouter(prefix="/posts", tags=["posts"])
@@ -32,13 +33,16 @@ def create_post(
     engine: EngineDep,
     assistants: AssistantsDep,
     background_tasks: BackgroundTasks,
+    reply_queue: ReplyQueueDep,
 ):
     name = check_mention(session, assistants, current_user, post_in.body)
     post = Post.model_validate(post_in, update={"user_id": current_user.id})
     session.add(post)
     session.commit()
     session.refresh(post)
-    schedule_reply(background_tasks, engine, assistants, name, post.id, post.body)
+    schedule_reply(
+        background_tasks, reply_queue, engine, assistants, name, post.id, post.body
+    )
     return post
 
 
