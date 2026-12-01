@@ -19,8 +19,9 @@ Built with [FastAPI](https://fastapi.tiangolo.com/) and
 - Text with nothing but mentions in it, such as `@claude`, isn't sent.
 - Only new posts and comments are answered, not edits.
 - The answer arrives shortly after the post or comment is created, since the
-  model is called in the background. If the call fails, the error is logged and
-  no answer is posted.
+  model is called in the background, or by a worker when
+  [RabbitMQ](#with-rabbitmq) is set up. If the call fails, the error is logged
+  and no answer is posted.
 - The assistants answer at most `ASSISTANT_QUERIES_PER_USER_PER_HOUR` questions
   an hour from each user, and `ASSISTANT_QUERIES_PER_HOUR` from everyone
   together, which caps what the model APIs cost. A post or comment with a
@@ -44,6 +45,7 @@ Fill in `.env`. It holds secrets and is ignored by git.
 | `ANTHROPIC_API_KEY` | API key for `@claude`, from the [Claude Console](https://console.anthropic.com/). |
 | `GEMINI_API_KEY` | API key for `@gemini`, from [Google AI Studio](https://aistudio.google.com/). |
 | `DATABASE_URL` | The PostgreSQL database, e.g. `postgresql+psycopg://user:password@localhost/ask_ai`. Defaults to `postgresql+psycopg://localhost/ask_ai`. |
+| `RABBITMQ_URL` | Optional. A RabbitMQ server, e.g. `amqp://guest:guest@localhost/`, to queue questions for the assistants in. See [With RabbitMQ](#with-rabbitmq). |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | How long an access token lasts. Defaults to 30. |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | How long a login lasts unused, before you have to log in again. Each refresh restarts it. Defaults to 14. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | The mail server that sends password reset emails. The port defaults to 587. When `SMTP_HOST` is unset, emails are logged instead of sent. |
@@ -87,8 +89,39 @@ The API is served at <http://127.0.0.1:8000>. The database is kept in the
 `db-data` volume; `docker compose down -v` deletes it.
 
 The `Dockerfile` builds the image used for deployment. The image serves the
-API by default, and `alembic upgrade head` as its command runs the migrations.
-It contains no secrets, so pass the settings as environment variables.
+API by default, `alembic upgrade head` as its command runs the migrations, and
+`ask-ai-worker` runs the [RabbitMQ](#with-rabbitmq) worker. It contains no
+secrets, so pass the settings as environment variables.
+
+### With RabbitMQ
+
+By default the API calls the models in background tasks of its own process.
+A question being answered when the API restarts is lost, and each API process
+answers only the questions it received.
+
+Set `RABBITMQ_URL` to queue the questions in [RabbitMQ](https://www.rabbitmq.com/)
+instead, and run one or more workers to answer them, with the same settings
+as the API:
+
+```sh
+uv run ask-ai-worker
+```
+
+Each worker answers up to 8 questions at once and leaves the rest for the
+others. Questions are kept in the durable `assistant_replies` queue until a
+worker has answered them, so they wait out a worker or API restart, and one a
+worker dies while answering is answered by another. Rarely, that means a
+question is answered twice. A worker that's stopped finishes the questions
+it's answering first. The API connects to RabbitMQ when it starts, and won't
+start if it can't. If a question can't be queued later on, the error is logged
+and no answer is posted.
+
+`compose.rabbitmq.yaml` adds RabbitMQ and a worker to the compose setup, with
+RabbitMQ's management UI at <http://127.0.0.1:15672> (`guest`/`guest`):
+
+```sh
+docker compose -f compose.yaml -f compose.rabbitmq.yaml up --build
+```
 
 ## Authentication
 

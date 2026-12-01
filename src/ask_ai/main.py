@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from ask_ai.config import settings
+from ask_ai.queue import reply_queue
 from ask_ai.routers import auth, comments, posts, users
 
 
@@ -13,7 +14,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         raise RuntimeError(
             "Set JWT_SECRET_KEY in .env (generate one with: openssl rand -hex 32)"
         )
-    yield
+    if reply_queue is None:
+        yield
+        return
+    # Connect up front, so that a wrong RABBITMQ_URL stops the app starting.
+    await reply_queue.connect()
+    try:
+        yield
+    finally:
+        await reply_queue.close()
 
 
 app = FastAPI(title="ask-ai", lifespan=lifespan)

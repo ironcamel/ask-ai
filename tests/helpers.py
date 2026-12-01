@@ -7,6 +7,7 @@ from sqlalchemy import URL, create_engine, make_url, text
 from sqlalchemy.pool import NullPool
 
 from ask_ai.config import settings
+from ask_ai.queue import ReplyJob
 
 PASSWORD = "correct horse battery staple"
 
@@ -29,6 +30,19 @@ class FakeMailer:
         if self.error:
             raise self.error
         self.sent.append(Email(to, subject, body))
+
+
+class FakeReplyQueue:
+    """Stands in for RabbitMQ: records the jobs instead of queueing them."""
+
+    def __init__(self):
+        self.jobs: list[ReplyJob] = []
+        self.error: Exception | None = None
+
+    async def publish(self, job: ReplyJob) -> None:
+        if self.error:
+            raise self.error
+        self.jobs.append(job)
 
 
 @dataclass

@@ -15,6 +15,11 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://localhost/ask_ai"
 
+    # When set, e.g. amqp://guest:guest@localhost/, questions for the
+    # assistants are queued in RabbitMQ and answered by `ask-ai-worker`, rather
+    # than in background tasks of the API process.
+    rabbitmq_url: str | None = None
+
     # When a key is unset, each SDK falls back to its own credential lookup.
     anthropic_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None

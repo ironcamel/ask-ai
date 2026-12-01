@@ -15,6 +15,7 @@ from sqlmodel import Session, col, delete, func, select
 from ask_ai.config import settings
 from ask_ai.llm import ask_claude, ask_gemini
 from ask_ai.models import AssistantQuery, Comment, Post, User
+from ask_ai.queue import ReplyJob, ReplyQueue
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +117,7 @@ def _get_or_create_bot(session: Session, name: str) -> User:
 
 def schedule_reply(
     background_tasks: BackgroundTasks,
+    reply_queue: ReplyQueue | None,
     engine: Engine,
     assistants: dict[str, Assistant],
     name: str | None,
@@ -125,12 +127,26 @@ def schedule_reply(
     """Have the assistant that check_mention found answer a new post or comment.
 
     The whole body is the query, and the answer is added as a comment on the
-    post. It arrives after the response, since LLM calls can be slow.
+    post. It arrives after the response, since LLM calls can be slow. With
+    RabbitMQ, the question is queued for a worker to answer, and otherwise it's
+    answered in a background task. Called from a sync endpoint, after the post
+    or comment is committed.
     """
-    if name is not None:
+    if name is None:
+        return
+    query = body.strip()
+    if reply_queue is None:
         background_tasks.add_task(
-            reply_to_post, engine, post_id, name, assistants[name], body.strip()
+            reply_to_post, engine, post_id, name, assistants[name], query
         )
+        return
+    job = ReplyJob(post_id=post_id, name=name, query=query)
+    try:
+        anyio.from_thread.run(reply_queue.publish, job)
+    except Exception:
+        # The post or comment is already created, so it's kept, unanswered,
+        # just as when the LLM call fails.
+        logger.exception("Failed to queue @%s's answer to post %s", name, post_id)
 
 
 async def reply_to_post(
@@ -138,8 +154,9 @@ async def reply_to_post(
 ) -> None:
     """Ask the assistant the query and post its answer as a comment.
 
-    Runs as a background task after the post or comment has been created, so it
-    opens its own session and logs failures rather than raising them.
+    Runs after the post or comment has been created, in a background task or
+    the worker, so it opens its own session and logs failures rather than
+    raising them.
     """
     await anyio.to_thread.run_sync(
         _reply_to_post, engine, post_id, name, ask, query, limiter=LLM_THREADS
