@@ -1,3 +1,5 @@
+https://ai.ironcamel.com
+
 # ask-ai
 
 A discussion forum REST API where you can ask an AI a question just by mentioning
@@ -8,6 +10,8 @@ account. The assistants currently available are `@claude` and `@gemini`.
 
 Built with [FastAPI](https://fastapi.tiangolo.com/) and
 [SQLModel](https://sqlmodel.tiangolo.com/), on PostgreSQL.
+
+The web UI application for this is here: https://github.com/ironcamel/ask-ai-ui
 
 ## How mentions work
 
