@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from ask_ai.config import settings
 from ask_ai.queue import reply_queue
 from ask_ai.routers import auth, comments, posts, users
+from ask_ai.telemetry import setup_tracing
 
 
 @asynccontextmanager
@@ -14,6 +15,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         raise RuntimeError(
             "Set JWT_SECRET_KEY in .env (generate one with: openssl rand -hex 32)"
         )
+    setup_tracing("ask-ai")
     if reply_queue is None:
         yield
         return

@@ -61,6 +61,8 @@ Fill in `.env`. It holds secrets and is ignored by git.
 | `ASSISTANT_QUERIES_PER_USER_PER_HOUR` | How many questions the assistants answer from each user in an hour. Defaults to 20. |
 | `ASSISTANT_QUERIES_PER_HOUR` | How many questions the assistants answer from everyone together in an hour. Defaults to 200. |
 | `CLAUDE_MODEL`, `GEMINI_MODEL` | The models that answer mentions. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. An OpenTelemetry collector to send traces to over OTLP/HTTP, e.g. `http://localhost:4318`. See [Tracing](#tracing). |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Headers for the collector's requests, such as an API key: `x-api-key=...,x-other=...`. |
 
 Environment variables take precedence over `.env`.
 
@@ -126,6 +128,27 @@ RabbitMQ's management UI at <http://127.0.0.1:15672> (`guest`/`guest`):
 ```sh
 docker compose -f compose.yaml -f compose.rabbitmq.yaml up --build
 ```
+
+### Tracing
+
+The API and the worker send traces to an [OpenTelemetry](https://opentelemetry.io/)
+collector when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. A request's trace has its
+database queries, and any answer from an assistant: the call to the model, and
+the comment being posted. With RabbitMQ, the worker's part of it, under the
+`ask-ai-worker` service, joins the trace of the request that asked the
+question. Spans have no post, comment or question text in them.
+
+To look at traces locally, run [Jaeger](https://www.jaegertracing.io/), which
+takes OTLP on port 4318:
+
+```sh
+docker run --rm -p 16686:16686 -p 4318:4318 jaegertracing/jaeger:latest
+```
+
+Then set `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, and see the traces at
+<http://localhost:16686>. The other standard `OTEL_*` variables, such as
+`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production`, work as
+environment variables, but not in `.env`.
 
 ## Authentication
 

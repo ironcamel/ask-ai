@@ -8,6 +8,7 @@ from typing import Annotated
 
 import anyio
 from fastapi import BackgroundTasks, Depends, HTTPException, status
+from opentelemetry import trace
 from sqlalchemy import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, delete, func, select
@@ -18,6 +19,7 @@ from ask_ai.models import AssistantQuery, Comment, Post, User
 from ask_ai.queue import ReplyJob, ReplyQueue
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 Assistant = Callable[[str], str]
 
@@ -166,12 +168,21 @@ async def reply_to_post(
 def _reply_to_post(
     engine: Engine, post_id: int, name: str, ask: Assistant, query: str
 ) -> None:
-    try:
-        answer = ask(query)
-    except Exception:
-        logger.exception("@%s failed to answer post %s", name, post_id)
-        return
+    with tracer.start_as_current_span(
+        "reply_to_post",
+        attributes={"ask_ai.assistant": name, "ask_ai.post_id": post_id},
+    ) as span:
+        try:
+            answer = ask(query)
+        except Exception as e:
+            logger.exception("@%s failed to answer post %s", name, post_id)
+            span.record_exception(e)
+            span.set_status(trace.StatusCode.ERROR, f"@{name} failed to answer")
+            return
+        _post_answer(engine, post_id, name, answer)
 
+
+def _post_answer(engine: Engine, post_id: int, name: str, answer: str) -> None:
     with Session(engine) as session:
         if session.get(Post, post_id) is None:
             return  # The post was deleted while waiting for the answer.

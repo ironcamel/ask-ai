@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     # than in background tasks of the API process.
     rabbitmq_url: str | None = None
 
+    # When set, traces are sent to this OpenTelemetry collector over OTLP/HTTP,
+    # e.g. http://localhost:4318. The headers, e.g. "x-api-key=...,x-team=...",
+    # are added to each request, for collectors that need an API key.
+    otel_exporter_otlp_endpoint: str | None = None
+    otel_exporter_otlp_headers: SecretStr | None = None
+
     # When a key is unset, each SDK falls back to its own credential lookup.
     anthropic_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
