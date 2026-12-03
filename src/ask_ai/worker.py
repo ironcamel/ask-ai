@@ -16,6 +16,7 @@ from ask_ai.assistants import LLM_THREADS, Assistant, get_assistants, reply_to_p
 from ask_ai.config import settings
 from ask_ai.database import engine
 from ask_ai.queue import ReplyJob, declare_queue
+from ask_ai.telemetry import setup_tracing
 
 logger = logging.getLogger(__name__)
 
@@ -75,4 +76,5 @@ def main() -> None:
         raise SystemExit(
             "Set RABBITMQ_URL to the RabbitMQ server to take questions from"
         )
+    setup_tracing("ask-ai-worker")
     asyncio.run(run(settings.rabbitmq_url))
