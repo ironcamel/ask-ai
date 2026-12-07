@@ -58,11 +58,11 @@ PostDep = Annotated[Post, Depends(get_post)]
 CommentDep = Annotated[Comment, Depends(get_comment)]
 
 
-# Only the owner may change or delete a resource.
+# Only the owner, or an admin, may change or delete a resource.
 
 
 def _ensure_owner(owner_id: int | None, current_user: User) -> None:
-    if owner_id != current_user.id:
+    if owner_id != current_user.id and not current_user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed")
 
 

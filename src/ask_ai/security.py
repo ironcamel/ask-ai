@@ -32,6 +32,7 @@ class Token(BaseModel):
     # Seconds until the access token expires.
     expires_in: int
     token_type: str = "bearer"
+    is_admin: bool = False
 
 
 def hash_password(password: str) -> str:
@@ -68,6 +69,7 @@ def create_access_token(user: User) -> Token:
     return Token(
         access_token=jwt.encode(payload, _secret_key(), algorithm=ALGORITHM),
         expires_in=minutes * 60,
+        is_admin=user.is_admin,
     )
 
 
