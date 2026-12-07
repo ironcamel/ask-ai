@@ -139,6 +139,60 @@ def test_only_owner_can_modify(client: TestClient):
     assert client.get(f"/comments/{comment['id']}").json() == comment
 
 
+def test_admin_can_modify_anything(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    alice = sign_up(client, "alice")
+    admin = sign_up(client, "admin")
+    monkeypatch.setattr(settings, "admin_user_ids", [admin.id])
+    post = create_post(client, alice)
+    comment = create_comment(client, alice, post["id"])
+
+    requests = [
+        ("/users", alice.id, {"username": "alicia"}),
+        ("/posts", post["id"], {"body": "edited"}),
+        ("/comments", comment["id"], {"body": "edited"}),
+    ]
+    for prefix, id, body in requests:
+        url = f"{prefix}/{id}"
+        response = client.patch(url, json=body, headers=admin.headers)
+        assert response.status_code == 200, url
+        assert response.json().items() >= body.items(), url
+
+    for prefix, id, _ in reversed(requests):
+        url = f"{prefix}/{id}"
+        assert client.delete(url, headers=admin.headers).status_code == 204, url
+        assert client.get(url).status_code == 404, url
+
+
+def test_admin_gives_own_password_to_change_email_or_password(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    alice = sign_up(client, "alice")
+    admin = sign_up(client, "admin")
+    monkeypatch.setattr(settings, "admin_user_ids", [admin.id])
+    url = f"/users/{alice.id}"
+    change = {"password": "alice's new password", "current_password": PASSWORD}
+    assert client.patch(url, json=change, headers=alice.headers).status_code == 200
+
+    # Alice's password isn't the admin's.
+    body = {"email": "alicia@example.com", "current_password": change["password"]}
+    assert client.patch(url, json=body, headers=admin.headers).status_code == 403
+    body["current_password"] = PASSWORD
+    response = client.patch(url, json=body, headers=admin.headers)
+    assert response.status_code == 200
+    assert response.json()["email"] == "alicia@example.com"
+
+
+def test_login_reports_admin(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    sign_up(client, "alice")
+    admin = sign_up(client, "admin")
+    monkeypatch.setattr(settings, "admin_user_ids", [admin.id])
+    for username, is_admin in [("alice", False), ("admin", True)]:
+        response = client.post(
+            "/auth/token", data={"username": username, "password": PASSWORD}
+        )
+        assert response.json()["is_admin"] is is_admin, username
+
+
 def test_rejects_invalid_tokens(client: TestClient):
     alice = sign_up(client)
     expired = datetime.now(UTC) - timedelta(minutes=1)

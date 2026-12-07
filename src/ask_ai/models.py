@@ -5,6 +5,8 @@ from pydantic import AfterValidator, EmailStr, StringConstraints
 from sqlalchemy import event
 from sqlmodel import Field, Relationship, SQLModel
 
+from ask_ai.config import settings
+
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
@@ -46,6 +48,10 @@ class User(UserBase, table=True):
     posts: list[Post] = Relationship(back_populates="author", cascade_delete=True)
     comments: list[Comment] = Relationship(back_populates="author", cascade_delete=True)
 
+    @property
+    def is_admin(self) -> bool:
+        return self.id in settings.admin_user_ids
+
 
 class UserCreate(UserBase):
     username: Username
@@ -57,7 +63,8 @@ class UserUpdate(SQLModel):
     email: EmailStr | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
     # Required to change the email or password, so that a stolen access token
-    # can't be used to take the account over.
+    # can't be used to take the account over. An admin changing someone else
+    # gives their own password.
     current_password: str | None = None
 
 

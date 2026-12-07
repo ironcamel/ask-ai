@@ -77,6 +77,7 @@ def read_user(user: UserDep):
 def update_user(
     user: OwnUserDep,
     user_in: UserUpdate,
+    current_user: CurrentUserDep,
     session: SessionDep,
     assistants: AssistantsDep,
 ):
@@ -84,7 +85,7 @@ def update_user(
     data = user_in.model_dump(exclude_unset=True)
     current_password = data.pop("current_password", None)
     if ("email" in data or "password" in data) and not verify_password(
-        user, current_password
+        current_user, current_password
     ):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,

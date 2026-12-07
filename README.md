@@ -52,6 +52,7 @@ Fill in `.env`. It holds secrets and is ignored by git.
 | `RABBITMQ_URL` | Optional. A RabbitMQ server, e.g. `amqp://guest:guest@localhost/`, to queue questions for the assistants in. See [With RabbitMQ](#with-rabbitmq). |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | How long an access token lasts. Defaults to 30. |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | How long a login lasts unused, before you have to log in again. Each refresh restarts it. Defaults to 14. |
+| `ADMIN_USER_IDS` | Optional. The ids of the users who may change or delete anyone's posts and comments, e.g. `1,2`. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | The mail server that sends password reset emails. The port defaults to 587. When `SMTP_HOST` is unset, emails are logged instead of sent. |
 | `SMTP_STARTTLS` | Whether to switch the SMTP connection to TLS. Defaults to `true`; set it to `false` for a local test server such as [Mailpit](https://mailpit.axllent.org/). |
 | `EMAIL_FROM` | The sender of the emails, e.g. `ask-ai <noreply@example.com>`. |

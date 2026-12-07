@@ -1,5 +1,7 @@
-from pydantic import SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Annotated
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -36,6 +38,10 @@ class Settings(BaseSettings):
     # How long a login lasts without being used. Each refresh restarts it.
     refresh_token_expire_days: int = 14
 
+    # The users who may change or delete anyone's posts and comments, by id,
+    # e.g. "1,2". Ids rather than usernames, which can be changed or taken.
+    admin_user_ids: Annotated[list[int], NoDecode] = []
+
     # Password reset emails. When SMTP_HOST is unset, they're logged instead of
     # sent, which is handy for local development.
     smtp_host: str | None = None
@@ -60,6 +66,13 @@ class Settings(BaseSettings):
 
     claude_model: str = "claude-opus-5-5"
     gemini_model: str = "gemini-4-carbon"
+
+    @field_validator("admin_user_ids", mode="before")
+    @classmethod
+    def _split_ids(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [id.strip() for id in value.split(",") if id.strip()]
+        return value
 
 
 settings = Settings()

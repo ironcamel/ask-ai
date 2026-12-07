@@ -53,3 +53,16 @@ def test_empty_values_count_as_unset(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
     assert settings.anthropic_api_key is None
     assert settings.jwt_secret_key is None
+
+
+@pytest.mark.parametrize(
+    ("value", "ids"), [("", []), ("7", [7]), ("1,2", [1, 2]), (" 1, 2 ,", [1, 2])]
+)
+def test_admin_user_ids_are_comma_separated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: str, ids: list[int]
+):
+    monkeypatch.setenv("ADMIN_USER_IDS", value)
+
+    settings = Settings(_env_file=tmp_path / "missing.env")
+
+    assert settings.admin_user_ids == ids
