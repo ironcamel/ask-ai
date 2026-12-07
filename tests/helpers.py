@@ -58,8 +58,8 @@ class Account:
 
     @property
     def public(self) -> dict:
-        """The user as others see them, without the email address."""
-        return {k: v for k, v in self.user.items() if k != "email"}
+        """The user as others see them, without the email address or role."""
+        return {k: v for k, v in self.user.items() if k not in ("email", "is_admin")}
 
 
 def login(client: TestClient, username: str, password: str = PASSWORD) -> dict:

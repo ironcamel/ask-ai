@@ -81,6 +81,7 @@ class UserPrivate(UserPublic):
     """A user as they see themselves."""
 
     email: EmailStr
+    is_admin: bool
 
 
 # Password resets
