@@ -193,6 +193,21 @@ def test_login_reports_admin(client: TestClient, monkeypatch: pytest.MonkeyPatch
         assert response.json()["is_admin"] is is_admin, username
 
 
+def test_users_see_whether_they_are_admins(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    alice = sign_up(client, "alice")
+    assert alice.user["is_admin"] is False
+    admin = sign_up(client, "admin")
+    monkeypatch.setattr(settings, "admin_user_ids", [admin.id])
+
+    for account, is_admin in [(alice, False), (admin, True)]:
+        me = client.get("/users/me", headers=account.headers).json()
+        assert me["is_admin"] is is_admin, account.user["username"]
+    # Others can't see who the admins are.
+    assert "is_admin" not in client.get(f"/users/{admin.id}").json()
+
+
 def test_rejects_invalid_tokens(client: TestClient):
     alice = sign_up(client)
     expired = datetime.now(UTC) - timedelta(minutes=1)
