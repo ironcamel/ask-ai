@@ -33,7 +33,9 @@ async def handle_message(
     try:
         job = ReplyJob.model_validate_json(message.body)
         ask = assistants[job.name]
-        await reply_to_post(engine, job.post_id, job.name, ask, job.query)
+        await reply_to_post(
+            engine, job.post_id, job.name, ask, job.query, job.comment_id
+        )
     except Exception:
         logger.exception("Failed to answer a queued question: %r", message.body)
         await message.reject()

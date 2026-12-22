@@ -19,6 +19,10 @@ The web UI application for this is here: https://github.com/ironcamel/ask-ai-ui
   `What do you think, @gemini?`. It must stand on its own, so `@claudette` and
   `bob@claude.com` don't count. Mentions are case-sensitive.
 - The whole post or comment, mention included, is sent as the query.
+- A question asked in a comment is sent along with the post and the comments
+  before it, each with its author, so the assistant can follow the discussion.
+  In a long thread, only the most recent comments that fit in about 100,000
+  characters are sent.
 - If several assistants are mentioned, only the first one answers.
 - Text with nothing but mentions in it, such as `@claude`, isn't sent.
 - Only new posts and comments are answered, not edits.
