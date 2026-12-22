@@ -52,6 +52,7 @@ Fill in `.env`. It holds secrets and is ignored by git.
 | `JWT_SECRET_KEY` | Required. Signs login tokens. Generate one with `openssl rand -hex 32`. |
 | `ANTHROPIC_API_KEY` | API key for `@claude`, from the [Claude Console](https://console.anthropic.com/). |
 | `GEMINI_API_KEY` | API key for `@gemini`, from [Google AI Studio](https://aistudio.google.com/). |
+| `ASSISTANT_DRY_RUN` | Set it to `true` to log questions for the assistants, as warnings, instead of sending them to the LLMs. The assistants reply with a placeholder, and no API keys are needed. Defaults to `false`. |
 | `DATABASE_URL` | The PostgreSQL database, e.g. `postgresql+psycopg://user:password@localhost/ask_ai`. Defaults to `postgresql+psycopg://localhost/ask_ai`. |
 | `RABBITMQ_URL` | Optional. A RabbitMQ server, e.g. `amqp://guest:guest@localhost/`, to queue questions for the assistants in. See [With RabbitMQ](#with-rabbitmq). |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | How long an access token lasts. Defaults to 30. |
