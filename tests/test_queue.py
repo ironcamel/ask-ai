@@ -61,10 +61,15 @@ def test_mention_in_post_is_queued(
 def test_mention_in_comment_is_queued(client: TestClient, reply_queue: FakeReplyQueue):
     alice = sign_up(client)
     post = create_post(client, alice)
-    create_comment(client, alice, post["id"], "@gemini what about it?")
+    comment = create_comment(client, alice, post["id"], "@gemini what about it?")
 
     assert reply_queue.jobs == [
-        ReplyJob(post_id=post["id"], name="gemini", query="@gemini what about it?")
+        ReplyJob(
+            post_id=post["id"],
+            name="gemini",
+            query="@gemini what about it?",
+            comment_id=comment["id"],
+        )
     ]
 
 
@@ -100,6 +105,40 @@ def test_worker_posts_answer(
     [comment] = client.get(f"/posts/{post['id']}/comments").json()
     assert comment["body"] == "gemini says: @gemini hi"
     assert client.get(f"/users/{comment['user_id']}").json()["username"] == "gemini"
+
+
+def test_worker_sends_thread_with_question_in_comment(
+    client: TestClient, test_engine: Engine, assistants: dict[str, FakeAssistant]
+):
+    alice = sign_up(client)
+    post = create_post(client, alice, "A post")
+    # Without a mention, so the API doesn't answer it too.
+    comment = create_comment(client, alice, post["id"], "What about it?")
+    job = ReplyJob(
+        post_id=post["id"],
+        name="gemini",
+        query="What about it?",
+        comment_id=comment["id"],
+    )
+
+    message = handle(test_engine, assistants, job.model_dump_json().encode())
+
+    assert message.outcome == "ack"
+    [prompt] = assistants["gemini"].queries
+    assert '<post author="alice">A post</post>' in prompt
+    assert '<question author="alice">What about it?</question>' in prompt
+
+
+def test_worker_handles_jobs_queued_before_comment_id(
+    client: TestClient, test_engine: Engine, assistants: dict[str, FakeAssistant]
+):
+    post = create_post(client, sign_up(client))
+    body = f'{{"post_id": {post["id"]}, "name": "claude", "query": "@claude hi"}}'
+
+    message = handle(test_engine, assistants, body.encode())
+
+    assert message.outcome == "ack"
+    assert assistants["claude"].queries == ["@claude hi"]
 
 
 def test_worker_acks_when_llm_fails(

@@ -51,6 +51,7 @@ def create_comment(
         name,
         comment.post_id,
         comment.body,
+        comment_id=comment.id,
     )
     return comment
 

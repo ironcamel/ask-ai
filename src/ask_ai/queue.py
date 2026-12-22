@@ -23,6 +23,9 @@ class ReplyJob(BaseModel):
     post_id: int
     name: str
     query: str
+    # The comment the question was asked in, if it wasn't asked in the post.
+    # Jobs queued before this field existed don't have it.
+    comment_id: int | None = None
 
 
 async def declare_queue(channel: AbstractChannel) -> AbstractQueue:
