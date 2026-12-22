@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # When a key is unset, each SDK falls back to its own credential lookup.
     anthropic_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
+    # When true, the assistants log each question instead of sending it to the
+    # LLM, and reply with a placeholder. No API keys are needed.
+    assistant_dry_run: bool = False
 
     # Signs login tokens. Generate one with: openssl rand -hex 32
     jwt_secret_key: SecretStr | None = None

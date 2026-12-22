@@ -35,7 +35,29 @@ LLM_THREADS = anyio.CapacityLimiter(8)
 ASSISTANTS: dict[str, Assistant] = {"claude": ask_claude, "gemini": ask_gemini}
 
 
+def _dry_run(name: str) -> Assistant:
+    """A stand-in for the assistant that logs its questions instead of asking."""
+
+    def ask(query: str) -> str:
+        # A warning, since `fastapi run` doesn't show this logger's info
+        # messages: it sets up only uvicorn's own loggers.
+        logger.warning("Dry run: @%s was asked:\n%s", name, query)
+        return (
+            f"(Dry run: @{name} wasn't asked. "
+            f"The question was {len(query)} characters.)"
+        )
+
+    return ask
+
+
 def get_assistants() -> dict[str, Assistant]:
+    """The assistants, or with ASSISTANT_DRY_RUN, stand-ins that log questions.
+
+    Used by both the API and the worker. The stand-ins keep the same names, so
+    mentions and bot accounts work just the same.
+    """
+    if settings.assistant_dry_run:
+        return {name: _dry_run(name) for name in ASSISTANTS}
     return ASSISTANTS
 
 

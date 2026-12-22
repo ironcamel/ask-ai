@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime, timedelta
 
 import anyio
@@ -6,8 +7,16 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlmodel import Session, select
 
-from ask_ai.assistants import LLM_THREADS, find_mention, format_thread, reply_to_post
+from ask_ai.assistants import (
+    ASSISTANTS,
+    LLM_THREADS,
+    find_mention,
+    format_thread,
+    get_assistants,
+    reply_to_post,
+)
 from ask_ai.config import settings
+from ask_ai.main import app
 from ask_ai.models import MAX_BODY_LENGTH, AssistantQuery
 from tests.conftest import FakeAssistant
 from tests.helpers import create_comment, create_post, sign_up
@@ -429,3 +438,42 @@ def test_format_thread_keeps_text_as_written():
     prompt = format_thread(("alice", body), [("bob", body)], ("alice", body))
 
     assert prompt.count(f">{body}</") == 3
+
+
+def test_assistants_are_real_by_default():
+    assert get_assistants() is ASSISTANTS
+
+
+def test_dry_run_logs_questions_instead_of_asking(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+    monkeypatch.setattr(settings, "assistant_dry_run", True)
+
+    assistants = get_assistants()
+
+    assert list(assistants) == list(ASSISTANTS)
+    for name, ask in assistants.items():
+        assert ask is not ASSISTANTS[name]
+        with caplog.at_level(logging.WARNING):
+            answer = ask("why is the sky blue?")
+        assert f"Dry run: @{name} was asked:\nwhy is the sky blue?" in caplog.text
+        assert answer == (
+            f"(Dry run: @{name} wasn't asked. The question was 20 characters.)"
+        )
+
+
+def test_dry_run_posts_placeholder_reply(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    # Use the app's own assistants rather than the fakes.
+    app.dependency_overrides.pop(get_assistants)
+    monkeypatch.setattr(settings, "assistant_dry_run", True)
+    user = sign_up(client)
+    post = create_post(client, user, body="@gemini hi")
+
+    [comment] = client.get(f"/posts/{post['id']}/comments").json()
+    assert comment["body"] == (
+        "(Dry run: @gemini wasn't asked. The question was 10 characters.)"
+    )
+    bot = client.get(f"/users/{comment['user_id']}").json()
+    assert bot["username"] == "gemini"
