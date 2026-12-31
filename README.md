@@ -177,6 +177,10 @@ curl -X POST localhost:8000/posts -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"body": "@claude why is the sky blue?"}'
 ```
 
+You can log in with your email address instead of your username. Send it in the
+same `username` field, whose name is set by the OAuth2 spec. Usernames and email
+addresses are stored lowercase, and logging in ignores case.
+
 The usernames `claude` and `gemini` are reserved for the bot accounts.
 
 Changing your email or password needs your current password too, so that

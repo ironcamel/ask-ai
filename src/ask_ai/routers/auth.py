@@ -62,7 +62,10 @@ def login(
     session: SessionDep,
     response: Response,
 ) -> Token:
-    """Log in, and get an access token and a refresh token cookie."""
+    """Log in, and get an access token and a refresh token cookie.
+
+    The username field takes either a username or an email address.
+    """
     user = authenticate_user(session, form_data.username, form_data.password)
     if user is None:
         raise HTTPException(

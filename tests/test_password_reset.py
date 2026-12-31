@@ -64,6 +64,13 @@ def test_no_email_without_an_account_to_reset(
     assert mailer.sent == []
 
 
+def test_reset_ignores_email_case(client: TestClient, mailer: FakeMailer):
+    sign_up(client)
+    request_reset(client, "ALICE@example.com")
+    [email] = mailer.sent
+    assert email.to == "alice@example.com"
+
+
 def test_token_works_once(client: TestClient, mailer: FakeMailer):
     sign_up(client)
     request_reset(client)
