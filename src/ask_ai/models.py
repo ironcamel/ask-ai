@@ -30,6 +30,10 @@ Username = Annotated[
     AfterValidator(str.lower),
 ]
 
+# An email address given by a user, stored lowercase like usernames, so that
+# looking one up ignores case and two accounts can't differ only by case.
+Email = Annotated[EmailStr, AfterValidator(str.lower)]
+
 
 class UserBase(SQLModel):
     username: str = Field(min_length=1, max_length=50, index=True, unique=True)
@@ -55,12 +59,13 @@ class User(UserBase, table=True):
 
 class UserCreate(UserBase):
     username: Username
+    email: Email
     password: str = Field(min_length=8, max_length=128)
 
 
 class UserUpdate(SQLModel):
     username: Username | None = None
-    email: EmailStr | None = None
+    email: Email | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
     # Required to change the email or password, so that a stolen access token
     # can't be used to take the account over. An admin changing someone else
@@ -116,7 +121,7 @@ class RefreshToken(SQLModel, table=True):
 
 
 class PasswordResetRequest(SQLModel):
-    email: EmailStr
+    email: Email
 
 
 class PasswordReset(SQLModel):

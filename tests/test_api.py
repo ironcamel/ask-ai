@@ -103,6 +103,33 @@ def test_username_is_lowercased(client: TestClient):
     assert response.json()["username"] == "alicia"
 
 
+def test_email_is_lowercased(client: TestClient):
+    response = client.post(
+        "/users",
+        json={"username": "alice", "email": "Alice@Example.com", "password": PASSWORD},
+    )
+    assert response.status_code == 201
+    assert response.json()["email"] == "alice@example.com"
+    alice = Account(response.json(), login(client, "alice"))
+
+    response = client.patch(
+        f"/users/{alice.id}",
+        json={"email": "ALICIA@example.com", "current_password": PASSWORD},
+        headers=alice.headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["email"] == "alicia@example.com"
+
+
+def test_emails_differing_in_case_conflict(client: TestClient):
+    sign_up(client, "alice")
+    response = client.post(
+        "/users",
+        json={"username": "bob", "email": "ALICE@example.com", "password": PASSWORD},
+    )
+    assert response.status_code == 409
+
+
 def test_usernames_differing_in_case_conflict(client: TestClient):
     sign_up(client, "alice")
     response = client.post(

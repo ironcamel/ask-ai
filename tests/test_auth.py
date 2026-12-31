@@ -37,7 +37,32 @@ def test_login_ignores_username_case(client: TestClient):
 
 
 @pytest.mark.parametrize(
-    ("username", "password"), [("alice", "wrong password"), ("nobody", PASSWORD)]
+    "email", ["alice@example.com", "Alice@Example.COM", " alice@example.com "]
+)
+def test_login_with_email(client: TestClient, email: str):
+    alice = sign_up(client)
+    headers = login(client, email)
+    assert client.get("/users/me", headers=headers).json() == alice.user
+
+
+def test_login_with_email_as_signed_up(client: TestClient):
+    email = "Alice@Example.COM"
+    response = client.post(
+        "/users", json={"username": "alice", "email": email, "password": PASSWORD}
+    )
+    assert response.status_code == 201
+    login(client, email)
+
+
+@pytest.mark.parametrize(
+    ("username", "password"),
+    [
+        ("alice", "wrong password"),
+        ("nobody", PASSWORD),
+        ("alice@example.com", "wrong password"),
+        ("nobody@example.com", PASSWORD),
+        ("alice@", PASSWORD),
+    ],
 )
 def test_login_rejects_bad_credentials(
     client: TestClient, username: str, password: str
@@ -65,12 +90,13 @@ def test_password_minimum_length(client: TestClient):
     assert response.status_code == 422
 
 
-def test_bot_accounts_cannot_log_in(client: TestClient):
+@pytest.mark.parametrize("username", ["claude", "claude@bots.example.com"])
+def test_bot_accounts_cannot_log_in(client: TestClient, username: str):
     alice = sign_up(client)
     create_post(client, alice, "@claude hello")  # Creates the claude bot user.
 
     response = client.post(
-        "/auth/token", data={"username": "claude", "password": PASSWORD}
+        "/auth/token", data={"username": username, "password": PASSWORD}
     )
     assert response.status_code == 401
 
